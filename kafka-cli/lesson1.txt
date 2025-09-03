@@ -1,0 +1,176 @@
+### Note:
+    The "\" is Enter in CLI (dùng để xuống dòng lệnh)
+    
+### List a topic
+-- List a topic:
+CLI: kafka-topics.sh \
+    --bootstrap-server <host>:<port> \
+    --topic <name's topic> \
+    --list
+
+-- List all topics:
+CLI: kafka-topics.sh \
+    --bootstrap-server <host>:<port> \
+    --list
+
+
+
+### Create a topic
+-- Create a topic:
+    + With default partition (1 partition):
+        CLI: kafka-topics.sh \
+            --bootstrap-server <host>:<port> \
+            --topic <name's topic> \
+            --create
+    
+    + With specify partition:
+        CLI: kafka-topics.sh \
+            --bootstrap-server <host>:<port> \
+            --topic <name's topic> \
+            --create \
+            --partitions <number of partition>
+
+-- The Replication Factor (Replication Partition) must <= number of Broker 
+   => Vì Kafka bắt buộc mỗi replica phải nằm trên broker khác nhau
+   => Nếu để 2 replica chung 1 broker, broker chết thì tất cả replica chết
+   => Example:
+      * 1 broker cluster: max RF = 1
+      * 2 broker cluster: max RF = 2
+      * 3 broker cluster: max RF = 3
+   => In production: RF thường = 3 (HA, chịu lỗi được 2 broker)
+    CLI: kafka-topics.sh \
+        --bootstrap-server <host:port> \
+        --topic <topic's name> \
+        --create \
+        --partitions 3 \
+        --replication-factor 1
+
+
+
+### Describe a topic
+-- Describe a topic: 
+    CLI: kafka-topics.sh \
+        --bootstrap-server <host:port> \
+        --topic <topic> \
+        --describe
+
+-- Describe topics:
+    CLI: kafka-topics.sh \
+        --bootstrap-server <host:port> \
+        --describe
+
+
+
+### Delete a topic
+-- Delete a topic:
+    CLI: kafka-topics.sh \
+        --bootstrap-server <host>:<port> \
+        --topic <topic> \
+        --delete
+
+
+
+### Producing a message
+-- Producing a message to topic:
+    CLI: kafka-console-producer.sh \
+        --bootstrap-server <host>:<port> \
+        --topic <topic's name>
+
+-- Producing a message to topic with property:
+    CLI: kafka-console-producer.sh \
+        --bootstrap-server <host>:<port> \
+        --topic <topic's name> \
+        --producer-property acks=<all|-1|0|1>
+
+-- Producing to a non-existing topic (Kafka sẽ tự tạo topic khi producer push message):
+    CLI: kafka-console-producer.sh \
+        --bootstrap-server <host>:<port> \
+        --topic <topic's name>
+
+-- Producing a message with key 
+   (partition = positive(murmur2(serializedKey)) % numPartitions)
+    CLI: kafka-console-producer.sh \
+        --bootstrap-server <host>:<port> \
+        --topic <topic's name> \
+        --property parse.key=true \
+        --property key.separator=:
+
+-- Producing a message with round robin:
+    CLI: kafka-console-producer.sh \
+        --bootstrap-server <host>:<port> \
+        --producer-property partitioner.class=org.apache.kafka.clients.producer.RoundRobinPartitioner \
+        --topic <topic's name>
+
+
+
+### Consume a message
+-- Consume a message from topic:
+    CLI: kafka-console-consumer.sh \
+        --bootstrap-server <host>:<port> \
+        --topic <topic's name>
+
+-- Consume all messages from the beginning
+   (messages ordered trong partition, không đảm bảo global order):
+    CLI: kafka-console-consumer.sh \
+        --bootstrap-server <host>:<port> \
+        --topic <topic's name> \
+        --from-beginning
+    
+-- Consume all messages with format 
+   (timestamp, key, value, partition):
+    CLI: kafka-console-consumer.sh \
+        --bootstrap-server <host>:<port> \
+        --topic <topic's name> \
+        --formatter org.apache.kafka.tools.consumer.DefaultMessageFormatter \
+        --property print.timestamp=true \
+        --property print.key=true \
+        --property print.value=true \
+        --property print.partition=true \
+        --from-beginning
+
+-- Consume a message in a Group:
+    CLI: kafka-console-consumer.sh \
+        --bootstrap-server <host>:<port> \
+        --topic <topic's name> \
+        --group <group's name>
+    Note:    
+        - Consumers < Partitions → some consumers handle multiple partitions  
+        - Consumers = Partitions → 1:1, perfectly balanced  
+        - Consumers > Partitions → extra consumers idle (no data)
+    -> Simple rule: Max active consumers = number of partitions.
+    Active consumers in a group = min(#consumers, #partitions)
+
+-- Consume a message in a Group From Beginning:
+    CLI: kafka-console-consumer.sh \
+        --bootstrap-server <host>:<port> \
+        --topic <topic's name> \
+        --group <group's name> \
+        --from-beginning
+    Note:
+        --from-beginning only applies if the consumer group has no committed offsets.
+        If the group already consumed once, re-running with --from-beginning will
+        read nothing (empty), unless you change to a new group id.
+
+-- List consumers group:
+    CLI: kafka-consumer-groups.sh \
+    --bootstrap-server <host>:<port> \
+    --list 
+
+-- Describe a consumer group:
+    CLI: kafka-consumer-groups.sh \
+    --bootstrap-server <host>:<port> \
+    --describe \
+    --group <group's name>
+
+-- Reset offset (set commit):
+    + To earliest:
+        CLI: kafka-console-groups.sh \
+        --bootstrap-server <host>:<port> \
+        --group <group's name> \
+        --reset-offsets \
+        --to-earliest \
+        --topic <topic's name> \
+        --dry-run or --execute
+    + Note:
+        --dry-run = (simulate run) validate the command without applying any changes in real kafka cluster.
+        
